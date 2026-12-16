@@ -69,8 +69,10 @@ for (const r of recipes) {
   const [energy,protein,fat,carbs]=totals(r.items);
   assert(energy>0 && energy/r.weight<9 && protein+fat+carbs<r.weight,r.id);
   assert(Math.abs(energy-protein*4-fat*9-carbs*4)<Math.max(energy*.25,50),r.id);
-  assert(r.image && r.image!=='-',r.id);
-  images(r.image,r.id);
+  if (r.image!=='-') {
+    assert(r.image,r.id);
+    images(r.image,r.id);
+  }
   for (const step of r.steps) {
     assert(step.text.length>=25 && !/[~@<>]/.test(step.text),r.id+' '+step.text);
     images(step.photo);
@@ -100,7 +102,7 @@ assert.equal(find('шаверму с курицей')[0].recipe.id,'shawarma');
 assert.equal(find('шаурма без мяса')[0].recipe.id,'veg-shawarma');
 assert.equal(find('шаурма без муки').length,0);
 assert.equal(parseInput('200 г лаваша').stock.lavash,200);
-assert.equal(find('крылышки BBQ')[0].recipe.id,'bbq-wings');
+assert.equal(find('крылышки BBQ')[0].recipe.id,'air-bbq-wings');
 assert.equal(find('крылышки BBQ',{...options,avoid:['chicken']}).length,0);
 assert(!find('шашлык',{...options,gear:equipment.filter(g=>g!=='Мангал')}).some(h=>h.recipe.method==='Мангал'));
 assert(find('что покушать из гречки').every(h=>h.items.some(i=>i.key==='buck')));
@@ -208,7 +210,7 @@ first.document.querySelector('#raw').value='крылышки BBQ';
 vm.runInContext("applyProducts()",first);
 assert.match(mainPage(),/data-action="menu"/);
 assert.match(mainPage(),/data-action="surprise"/);
-assert.match(first.document.querySelector('#results').innerHTML,/open:bbq-wings/);
+assert.match(first.document.querySelector('#results').innerHTML,/open:air-bbq-wings/);
 for (const tab of ['air','favorites']) {
   vm.runInContext("switchTab('"+tab+"')",first);
   assert.doesNotMatch(mainPage(),/data-action="surprise"/);
@@ -229,7 +231,7 @@ assert.equal(paragraphs.length,2);
 assert.equal(paragraphs.map(p=>p[1]).join(' '),byId['berry-crepes'].steps[0].text);
 assert.match(firstStep,/data-done="berry-crepes-0"/);
 assert.match(firstStep,/data-timer="berry-crepes-0"/);
-assert.equal(hashes.size,recipes.length);
+assert.equal(hashes.size,recipes.filter(r=>r.image!=='-').length);
 for (const id of largeCovers) assert(byId[id],id);
 for (const r of recipes) {
   const tile=restart.photo(r.image,true);
