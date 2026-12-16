@@ -23,7 +23,7 @@ const largeCovers=vm.runInContext('largeCovers',context);
 const prompts=require('./single-prompts.json');
 assert.deepEqual([...largeCovers].sort(),Object.keys(prompts.subjects).sort());
 const photoFiles=dir=>fs.readdirSync(path.join(web,dir)).filter(f=>f.endsWith('.webp')).sort();
-assert.deepEqual(photoFiles('covers'),Array.from(recipes,r=>r.id+'.webp').sort());
+assert.deepEqual(photoFiles('covers'),Array.from(recipes.filter(r=>r.image!=='-'),r=>r.id+'.webp').sort());
 assert.deepEqual(photoFiles('thumbs'),Array.from(largeCovers,id=>id+'.webp').sort());
 const hashes=new Set(), stages=new Set();
 function checkPhoto(dir,id,min) {
@@ -233,6 +233,10 @@ assert.equal(hashes.size,recipes.length);
 for (const id of largeCovers) assert(byId[id],id);
 for (const r of recipes) {
   const tile=restart.photo(r.image,true);
+  if (r.image==='-') {
+    assert.match(tile,/Фото пока нет/);
+    continue;
+  }
   assert(tile.includes('loading="lazy"') && tile.includes('src="'+(largeCovers.has(r.id)?'thumbs':'covers')+'/'+r.id+'.webp"'),r.id);
   assert.doesNotMatch(tile,/transform:|data-sheet|Фото пока нет/);
 }
