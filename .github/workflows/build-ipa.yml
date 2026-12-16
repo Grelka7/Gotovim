@@ -6,6 +6,7 @@ on:
     paths:
       - 'Web/**'
       - 'Sources/**'
+      - 'tools/**'
       - 'AppIcon.png'
       - 'project.yml'
       - '.github/workflows/build-ipa.yml'
