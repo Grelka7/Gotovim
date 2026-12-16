@@ -74,6 +74,21 @@ function back() {
   render();
   window.scrollTo(0,offset);
 }
+let swipeStart=null;
+document.addEventListener('touchstart',event=>{
+  if(event.touches.length!==1) {swipeStart=null;return;}
+  const t=event.touches[0];
+  swipeStart={x:t.clientX,y:t.clientY,time:Date.now(),target:event.target};
+},{passive:true});
+document.addEventListener('touchend',event=>{
+  if(!swipeStart || event.changedTouches.length!==1 || dialog.open || screen==='home') {swipeStart=null;return;}
+  const start=swipeStart,end=event.changedTouches[0];swipeStart=null;
+  const dx=end.clientX-start.x,dy=end.clientY-start.y;
+  if(dx<85 || dx>window.innerWidth*.65 || Math.abs(dy)>Math.max(65,dx*.7) || Date.now()-start.time>800) return;
+  if(start.x<24 && start.target.closest?.('input,textarea,select,button,a,[data-no-swipe]')) return;
+  if(start.target.closest?.('.strip,.chips,.search,.pantry-input,[data-no-swipe]')) return;
+  back();
+},{passive:true});
 function switchTab(next) {
   cancelSurprise();
   if (next!==tab && session?.loading) {
@@ -473,7 +488,7 @@ function addStock(id,amount) {
 function isDishSearch(text,parsed) {
   const phrase=normal(text);
   if (/(^| )(есть|имеется|у меня)( |$)/.test(phrase) || dictionary.has(phrase.replaceAll('-',' '))) return false;
-  const desire=/(хочу|хочется|покушать|поесть|подбери|рецепт|быстр|лимонад|что приготовить из|шашлы|выпеч|булочк|пирог|кекс|крыл\S* (bbq|ббк|барбекю))/.test(phrase);
+  const desire=/(хочу|хочется|покушать|поесть|подбери|рецепт|быстр|лимонад|что приготовить из|шашлы|каш|выпеч|булочк|пирог|кекс|крыл\S* (bbq|ббк|барбекю))/.test(phrase);
   if (desire || parsed.unknown.some(word=>dishTerms.some(([,term])=>term===word))) return true;
   if (!Object.keys(parsed.stock).length && (parsed.unknown.length || parsed.category || parsed.avoid.length || /[a-z]/i.test(phrase))) return true;
   if (/[,;]/.test(phrase)) return false;
