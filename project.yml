@@ -1,0 +1,35 @@
+name: Gotovim
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  preGenCommand: sips -z 1024 1024 AppIcon.png --out Sources/Assets.xcassets/AppIcon.appiconset/Icon.png
+targets:
+  Gotovim:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.grenka.gotovimvkusno
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Готовим вкусно
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Микрофон нужен для голосового ввода продуктов и поиска рецептов.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Распознавание переводит запрос в текст. Если локальное распознавание недоступно, аудио может обрабатываться Apple.
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+schemes:
+  Gotovim:
+    build:
+      targets:
+        Gotovim: all
+    run:
+      config: Debug

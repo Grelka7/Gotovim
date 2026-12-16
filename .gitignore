@@ -1,0 +1,6 @@
+Gotovim.xcodeproj/
+Sources/Assets.xcassets/AppIcon.appiconset/Icon.png
+*.ipa
+.env
+.env.*
+.DS_Store

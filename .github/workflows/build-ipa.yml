@@ -1,0 +1,53 @@
+name: Build Gotovim IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'Web/**'
+      - 'Sources/**'
+      - 'AppIcon.png'
+      - 'project.yml'
+      - '.github/workflows/build-ipa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate recipes and search
+        run: node tools/check-ideas.cjs
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          test -s Sources/Assets.xcassets/AppIcon.appiconset/Icon.png
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project Gotovim.xcodeproj -scheme Gotovim -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Check resources and package unsigned IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Build/Build/Products/Release-iphoneos/Gotovim.app"
+          test -x "$app/Gotovim"
+          test -s "$app/Assets.car"
+          for file in index.html style.css app.js recipes.js foods.js collection.js photos.js engine.js voice.js ideas.js generation.js suggest.js surprise.js pictures.js; do
+            test -s "$app/Web/$file"
+          done
+          for file in Web/covers/*.webp Web/stages/*.webp Web/thumbs/*.webp; do
+            test -s "$app/$file"
+          done
+          mkdir -p "$RUNNER_TEMP/Package/Payload"
+          cp -R "$app" "$RUNNER_TEMP/Package/Payload/"
+          cd "$RUNNER_TEMP/Package"
+          zip -qry "$GITHUB_WORKSPACE/Gotovim-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gotovim-unsigned-IPA
+          path: Gotovim-unsigned.ipa
+          if-no-files-found: error
