@@ -279,6 +279,7 @@ function allowed(recipe,options) {
 }
 
 function assess(recipe,portions,options) {
+  if (recipe.fictional) return {recipe,portions,items:[],missing:[],check:[],used:[],score:0,group:0,macros:null,fictional:true};
   const items=requirements(recipe,portions,options);
   const {missing,check}=shopping(items,options);
   const keys=Object.keys(options.stock);

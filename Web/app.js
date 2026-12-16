@@ -369,24 +369,23 @@ function recipePage() {
   const air=r.method==='Аэрогриль';
   return header('Рецепт')+photo(r.image)+`
     ${r.generated && r.image!=='ai'?'<small>Рецепт и иллюстрация созданы ИИ</small>':''}
-    <small>${r.generated?'Рецепт ИИ · ':'Иллюстрация ИИ · '}${r.level}</small>
+    <small>${r.fictional?'Шуточная фантазия · не для приготовления':r.generated?'Рецепт ИИ · '+r.level:'Иллюстрация ИИ · '+r.level}</small>
     <h2 class="title">${r.title}</h2><p>${r.description}</p>
-    <div class="facts"><span><b>${r.prep} мин</b>Подготовка</span><span><b>${r.cook} мин</b>Готовка</span><span><b>${r.minutes} мин</b>Всего</span></div>
-    <p>${unique([r.method,...r.gear]).join(' · ')}</p>
+    ${r.fictional?'<p class="notice">Это выдумка, а не рецепт. Нельзя готовить, пробовать или использовать реальные части животных.</p>':'<div class="facts"><span><b>'+r.prep+' мин</b>Подготовка</span><span><b>'+r.cook+' мин</b>Готовка</span><span><b>'+r.minutes+' мин</b>Всего</span></div><p>'+unique([r.method,...r.gear]).join(' · ')+'</p>'}
     ${r.variant?'<small>Вариант по кулинарной формуле</small>':''}
     ${items.some(i=>i.key==='wings')?'<p>Вес крыльев указан с костями. В расчёте БЖУ принято примерно 62% съедобной части.</p>':''}
     ${r.method==='Мангал'?'<p>Используйте мангал только на открытом воздухе. Время указано для подготовленных углей.</p>':''}
-    ${button('cook','Начать готовить '+icon('right'),'solid')}
-    <div class="spread"><h2>Порции</h2>${counter('portions',count)}</div>
-    ${count>2?'<small>Для большой порции может понадобиться несколько партий. Время указано для одной.</small>':''}
+    ${r.fictional?'':button('cook','Начать готовить '+icon('right'),'solid')}
+    ${r.fictional?'':'<div class="spread"><h2>Порции</h2>'+counter('portions',count)+'</div>'}
+    ${!r.fictional && count>2?'<small>Для большой порции может понадобиться несколько партий. Время указано для одной.</small>':''}
     ${Number.isFinite(fits)?'<small>По указанным количествам хватит на '+fits+' полных порц. Остальные продукты проверьте отдельно.</small>':''}
-    ${items.map(i=>`<div class="line"><span>${nameOf(i.key)}
+    ${r.fictional?'<p>Съедобных ингредиентов и дозировок нет — компоненты вымышлены.</p>':items.map(i=>`<div class="line"><span>${nameOf(i.key)}
     ${i.optional?'<small>По желанию</small>':''}${i.original?'<small>Вместо '+nameOf(i.original).toLowerCase()+'</small>':''}</span>
     <b>${amountText(i.key,i.amount)}</b></div>`).join('')}
     ${items.some(i=>i.key==='egg'&&!Number.isInteger(i.amount))?'<p>Для части яйца взбейте его и отмерьте долю по весу. Целое яйцо без скорлупы — примерно 50 г.</p>':''}
     ${r.extras?.length?'<h3>По желанию</h3><p>'+r.extras.filter(k=>!excluded(k,state.avoid)).map(nameOf).join(', ')+' · не входят в расчёт</p>':''}
-    ${shoppingBlock(items,'recipe')}
-    ${values?`<details><summary>Пищевая ценность</summary>
+    ${r.fictional?'':shoppingBlock(items,'recipe')}
+    ${r.fictional?'<p>Калорийность и БЖУ не рассчитываются для фантазии.</p>':values?`<details><summary>Пищевая ценность</summary>
       <h3>На порцию</h3>${formatMacros(values.map(n=>n/count))}
       <h3>На 100 г</h3>${formatMacros(values.map(n=>n*100/weight))}
       <h3>Всего · выход ≈ ${round(weight)} г</h3>${formatMacros(values)}
@@ -395,10 +394,10 @@ function recipePage() {
     <details ${r.generated?'hidden':''} ${items.some(i=>i.original)?'open':''}><summary>Замены</summary>
       ${swaps.map(i=>`<p><b>${nameOf(i.key)} → ${nameOf(substitution[i.key][0])}</b> · ${substitution[i.key][1]}</p>`).join('') || '<p>Для этого рецепта проверенных замен пока нет.</p>'}
     </details>
-    <h2>Приготовление</h2>
+    <h2>${r.fictional?'Шуточное описание':'Приготовление'}</h2>
     ${air?'<p>Время зависит от модели, толщины кусочков и загрузки. Большие порции готовьте партиями. Если температура в центре ниже указанной, продолжайте нагрев и проверьте снова.</p>':''}
     ${r.steps.map(stepBlock).join('')}
-    <footer>${r.generated?'Создано ИИ · проверьте готовность и состав перед подачей':r.source?'Адаптация · The Whitehouse Cookbook (1887) · '+r.source+' · общественное достояние в США':r.variant?'Вариант по кулинарной формуле проекта':'Авторский рецепт проекта'}${r.steps.some(s=>s.photo)?'<br>Иллюстрации шагов созданы ИИ':''}</footer>`;
+    <footer>${r.fictional?'Шуточный текст создан ИИ · не является инструкцией по приготовлению':r.generated?'Создано ИИ · проверьте готовность и состав перед подачей':r.source?'Адаптация · The Whitehouse Cookbook (1887) · '+r.source+' · общественное достояние в США':r.variant?'Вариант по кулинарной формуле проекта':'Авторский рецепт проекта'}${r.steps.some(s=>s.photo)?'<br>Иллюстрации шагов созданы ИИ':''}</footer>`;
 }
 function cooking() {
   const r=byId[current];

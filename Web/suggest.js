@@ -127,10 +127,10 @@ function ideaResults(hits) {
   for (const r of rows) {
     const hit=assess(r,state.portions,state);
     const summary='<b>'+escapeHTML(r.title)+'</b><span>'+escapeHTML(r.description)+'</span>'+
-      '<small>'+r.method+' · '+r.minutes+' мин · '+(hit.macros?formatMacros(hit.macros.map(n=>n/state.portions)):'БЖУ недоступны')+'</small>'+
-      '<small class="green">'+status(hit)+'</small><strong>Открыть рецепт · '+r.steps.length+' '+(r.steps.length<5?'шага':'шагов')+'</strong>';
+      (r.fictional?'<small>Шуточная фантазия · не для приготовления</small>':'<small>'+r.method+' · '+r.minutes+' мин · '+(hit.macros?formatMacros(hit.macros.map(n=>n/state.portions)):'БЖУ недоступны')+'</small><small class="green">'+status(hit)+'</small>')+
+      '<strong>'+ (r.fictional?'Открыть шуточный ответ':'Открыть рецепт · '+r.steps.length+' '+(r.steps.length<5?'шага':'шагов'))+'</strong>';
     html+='<article>'+button('open:'+r.id,summary,'idea-link')+heart(r.id)+
-      '<div class="idea-details"><details data-steps="'+r.id+'" '+(r.expanded?'open':'')+'><summary>Как приготовить</summary><ol>'+
+      '<div class="idea-details"><details data-steps="'+r.id+'" '+(r.expanded?'open':'')+'><summary>'+(r.fictional?'Шуточное описание':'Как приготовить')+'</summary><ol>'+ 
       r.steps.map(step=>'<li>'+escapeHTML(step.text)+'</li>').join('')+'</ol></details></div></article>';
   }
   if (loading) html+='<p class="progress">Составляем рецепты и проверяем состав…</p>';

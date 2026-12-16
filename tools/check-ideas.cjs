@@ -54,6 +54,27 @@ async function checkExpandedPantry(){
   },new AbortController().signal);
   assert.equal(data.ideas.length,1,data.reason);
   assert(!js('checkedIdea')(dish,{...q,avoid:['dairy']},'blocked'));
+  const fantasy={title:'Шуточный рецепт · не для приготовления: яйцо слона с клювом петуха',
+    description:'Это выдумка, её нельзя готовить, пробовать или есть в реальности.',kind:'другое',category:'x',
+    level:'Просто',method:'Без нагрева',gear:[],prep:0,cook:0,weight:0,ingredients:[],extras:[],steps:[
+      {text:'Вообразите, как яйцо слона телепортируется из созвездия в облаке искр.',uses:[],timer:0},
+      {text:'В сказочном тумане клюв петуха становится дирижёром хора лунных звёзд.',uses:[],timer:0},
+      {text:'Под волшебной радугой фантазия превращается в улыбку и улетает на Марс.',uses:[],timer:0}
+    ]};
+  const fantasyQ={...q,dish:'яйцо слона с клювом петуха',stock:{},usual:[],all:false,max:''};
+  let fantasyCalls=0;
+  const silly=await js('recipeGenerator.generate')({q:fantasyQ,previous:[]},async()=>++fantasyCalls===1?
+    {ideas:[],buy:[],reason:'Не знаю такое блюдо.'}:{ideas:[fantasy],buy:[],reason:''},new AbortController().signal);
+  assert.equal(silly.ideas.length,1,silly.reason);
+  assert.equal(fantasyCalls,2);
+  const accepted=js('checkedIdea')(silly.ideas[0],fantasyQ,'ai-fantasy');
+  assert(accepted?.fictional);
+  assert.equal(js('assess')(accepted,2,js('state')).macros,null);
+  browser.aiFantasy=accepted;
+  js("byId['ai-fantasy']=aiFantasy");
+  const sillyPage=js("current='ai-fantasy';recipePage()");
+  assert.match(sillyPage,/не для приготовления/);
+  assert.doesNotMatch(sillyPage,/Начать готовить/);
   storage.clear();
 }
 async function run(){

@@ -82,6 +82,23 @@ const ideaProblems={
   repeat:'Эти варианты уже были показаны.',
   format:'Яндекс не заполнил обязательные поля рецепта.'
 };
+const fantasyPrefix='Шуточный рецепт · не для приготовления:';
+const fantasyStep=/волшеб|сказоч|воображ|фантаз|представ|заклин|искр|звезд|облак|дракон|появля|телепорт|лунн|магичес/i;
+function checkedFantasyIdea(d,q,id,reject) {
+  if (!safeLine(d.title,12,100) || !d.title.startsWith(fantasyPrefix) ||
+      !safeLine(d.description,20,280) || !/выдум|фантаз/i.test(d.description) ||
+      !/(нельзя|не следует).{0,80}(готов|проб|есть|употреб)/i.test(d.description) ||
+      !ideaKinds.includes(d.kind) || !Object.hasOwn(categories,d.category) ||
+      !methods.includes(d.method) || !['Просто','Средняя'].includes(d.level) ||
+      d.ingredients.length!==0 || d.extras.length!==0 || d.prep!==0 || d.cook!==0 || d.weight!==0 ||
+      d.steps.length<3 || d.steps.length>5 || d.steps.some(s=>!safeLine(s.text,12,300) ||
+        s.uses.length!==0 || s.timer!==0 || !fantasyStep.test(s.text) ||
+        /нареж|смеша|добав|влей|всып|полож|постав|нагр|вар|жар|запек|выпека|взбей|готов|попроб|съешь|съед|подавай|очисти/i.test(s.text))) return reject('dish');
+  const recipe={id,title:d.title,search:normal(d.title),tags:d.category,method:'Без нагрева',gear:[],prep:0,cook:0,
+    minutes:0,weight:0,image:'ai',description:d.description,items:[],extras:[],kind:d.kind,steps:d.steps,
+    level:d.level,base:'',generated:true,fictional:true};
+  return recipe;
+}
 // Ignore only the explicitly negated ingredient, never the rest of the sentence.
 function ingredientText(text) {
   const absent='(?:(?:(?:растительного|оливкового|сливочного|подсолнечного)\\s+)?масла|молока|сыра|воды|соли|сахара)';
@@ -136,6 +153,7 @@ function matchesDish(q,keys,title) {
   return true;
 }
 function checkedIdea(d,q,id,reject=()=>undefined) {
+  if (q.dish && d.title?.startsWith(fantasyPrefix)) return checkedFantasyIdea(d,q,id,reject);
   const keys=d.ingredients.map(i=>i.key);
   const present=Object.keys(q.stock);
   const used=keys.filter(k=>present.includes(k));
