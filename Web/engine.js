@@ -70,7 +70,7 @@ function parseRecipe(block) {
   });
   if (!items.some(i=>i.main) || instructions.length < 2 || !weight || !title) throw Error(id);
   const level = ['bake','muffin','cutlet','syrniki','pancakes','pork-apple','chicken-pasta','lula','honey-cake','berry-cheesecake','eggplant-moussaka','broccoli-quiche'].includes(id) || items.some(i=>i.key==='yeast') ? 'Средняя' : 'Просто';
-  return {id,title,search:normal(title),tags,method,gear,prep,cook,minutes:prep+cook,weight,image:'covers/'+id,sourceImage:image,source,
+  return {id,title,search:normal(title),tags,method,gear,prep,cook,minutes:prep+cook,weight,image:image==='none'?'-':'covers/'+id,sourceImage:image,source,
     description:grammar(description),items,steps:instructions,level,base:items.find(i=>i.main).key};
 }
 
