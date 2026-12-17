@@ -166,3 +166,43 @@ dialog>.link {width:100%}
   .grid {grid-template-columns:1fr}
   nav button {font-size:.62rem}
 }
+
+.usage-open {justify-content:space-between;margin:14px 0 4px;padding-inline:16px}
+.usage-box {background:var(--paper);border:1px solid var(--line);border-radius:20px;margin:14px 0;padding:16px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.usage-box h3 {margin-top:0}
+.usage-box>small+small,.usage-box .spread+small {margin-top:6px}
+.usage-box .spread+.spread {margin-top:10px}
+.usage-number {display:block;font-size:1.85rem;letter-spacing:-.04em}
+.usage-meter {background:var(--soft);border-radius:12px;overflow:hidden;height:8px;margin:14px 0}
+.usage-meter i {display:block;height:100%;background:var(--good)}
+.usage-bars {display:flex;align-items:end;gap:2px;height:120px;border-bottom:1px solid var(--line);margin:18px 0 6px;background:repeating-linear-gradient(to top,transparent 0 39px,var(--line) 39px 40px)}
+.usage-bars button {height:100%;flex:1;align-items:end}
+.usage-bars span {display:flex;flex-direction:column;justify-content:end;width:86%;max-width:28px;background:var(--muted);border-radius:5px 5px 0 0;overflow:hidden}
+.usage-bars i:first-child,.usage-pair div:last-child small:before {background:var(--good)}
+.usage-bars i:last-child,.usage-pair div:first-child small:before {background:var(--accent)}
+.usage-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:10px;margin:16px 0}
+.usage-pair small:before {content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.usage-pair b {display:block;margin-top:3px;font-size:1.15rem}
+.usage-box .line {flex-wrap:wrap;font-size:.92rem}
+#usageError {color:var(--accent)}
+#usageExpiry {min-width:0;max-width:100%;appearance:none}
+
+/* Preserve vertical scrolling and pinch zoom while reserving horizontal
+   movement for the edge recognizer. Native scroll areas own their gestures. */
+body.back-enabled #app {touch-action:pan-y pinch-zoom;min-height:100dvh}
+body.back-drag {isolation:isolate;overflow-x:clip;user-select:none;-webkit-user-select:none}
+.back-drag #app {
+  position:relative;z-index:1;background:var(--bg);will-change:transform,opacity;
+  box-shadow:-8px 0 25px #21160c24,-1px 0 0 #21160c09;
+}
+.back-layer,.back-viewport,.back-layer::after {position:absolute;inset:0}
+.back-layer {
+  position:fixed;z-index:0;overflow:hidden;pointer-events:none;
+  background:var(--bg);will-change:transform;
+}
+.back-viewport {overflow:hidden;overflow-anchor:none}
+.back-layer::after {content:"";z-index:4;background:rgb(0 0 0 / var(--shade,0))}
+.back-settle #app,.back-settle .back-layer {
+  transition:transform var(--back-time) cubic-bezier(.22,.74,.28,1),opacity var(--back-time) ease-out;
+}
+.back-settle .back-layer::after {transition:background-color var(--back-time) ease-out}

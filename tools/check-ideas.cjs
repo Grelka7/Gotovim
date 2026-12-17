@@ -54,27 +54,21 @@ async function checkExpandedPantry(){
   },new AbortController().signal);
   assert.equal(data.ideas.length,1,data.reason);
   assert(!js('checkedIdea')(dish,{...q,avoid:['dairy']},'blocked'));
-  const fantasy={title:'Шуточный рецепт · не для приготовления: яйцо слона с клювом петуха',
-    description:'Это выдумка, её нельзя готовить, пробовать или есть в реальности.',kind:'другое',category:'x',
-    level:'Просто',method:'Без нагрева',gear:[],prep:0,cook:0,weight:0,ingredients:[],extras:[],steps:[
-      {text:'Вообразите, как яйцо слона телепортируется из созвездия в облаке искр.',uses:[],timer:0},
-      {text:'В сказочном тумане клюв петуха становится дирижёром хора лунных звёзд.',uses:[],timer:0},
-      {text:'Под волшебной радугой фантазия превращается в улыбку и улетает на Марс.',uses:[],timer:0}
-    ]};
-  const fantasyQ={...q,dish:'яйцо слона с клювом петуха',stock:{},usual:[],all:false,max:''};
+  const fantasyQ={...q,dish:'яйца носорога и клюв петуха',stock:{},usual:[],all:false,max:''};
   let fantasyCalls=0;
   const silly=await js('recipeGenerator.generate')({q:fantasyQ,previous:[]},async (_,input,format)=>{
     assert.equal(input.fantasy,true);
     assert.equal(input.dish,fantasyQ.dish);
-    assert.deepEqual(Object.keys(format.properties),['title','description','steps']);
+    assert.equal(format.freeDish,true);
     fantasyCalls++;
     return fantasyCalls===1?{title:'',description:'',steps:[]}:{
-      title:'Лунное яйцо с пернатым дирижёром',
-      description:'Это выдумка, её нельзя готовить, пробовать или есть в реальности.',
+      title:'Яйца носорога и клюв петуха в чесночном соусе',
+      description:'Роль яиц играет моцарелла, клюв вырезаем из перца.',
+      ingredients:['Моцарелла — 2 шарика','Сладкий перец — 1 шт.','Чеснок — 1 зубчик'],
       steps:[
-        'Вообразите, как яйцо слона телепортируется из созвездия в облаке искр.',
-        'В сказочном тумане клюв петуха становится дирижёром хора лунных звёзд.',
-        'Под волшебной радугой фантазия превращается в улыбку и улетает на Марс.'
+        'Нарежьте моцареллу кубиками по два сантиметра.',
+        'Вырежьте из перца треугольник. Остатки взбейте в блендере с чесноком.',
+        'Полейте кубики соусом и украсьте треугольником перца.'
       ]
     };
   },new AbortController().signal);
@@ -86,8 +80,9 @@ async function checkExpandedPantry(){
   browser.aiFantasy=accepted;
   js("byId['ai-fantasy']=aiFantasy");
   const sillyPage=js("current='ai-fantasy';recipePage()");
-  assert.match(sillyPage,/не для приготовления/);
-  assert.doesNotMatch(sillyPage,/Начать готовить/);
+  assert.match(sillyPage,/Моцарелла — 2 шарика/);
+  assert.match(sillyPage,/Начать готовить/);
+  assert.doesNotMatch(sillyPage,/не для приготовления|БЖУ/);
   storage.clear();
 }
 async function run(){

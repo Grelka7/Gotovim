@@ -429,5 +429,17 @@ const largeCovers=new Set([
   "rice-pork-asparagus",
   "rice-pork-eggplant",
   "rice-pork-peas",
-  "rice-pork-spinach"
+  "rice-pork-spinach",
+  "air-drumsticks",
+  "air-lyulya",
+  "air-garlic-shrimp",
+  "air-mackerel",
+  "air-cobs",
+  "air-sprouts",
+  "air-lavash",
+  "air-draniki",
+  "air-egg-toast",
+  "air-cherry-puffs",
+  "air-curd-cups",
+  "air-choco-bananas"
 ]);

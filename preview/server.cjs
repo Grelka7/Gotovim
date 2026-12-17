@@ -2,7 +2,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const personal = require('../server/ideas.cjs').createService(undefined,{personal:true});
+const serviceFile = require.resolve('../server/ideas.cjs');
+let personal = require(serviceFile).createService(undefined,{personal:true});
 
 const web = path.resolve(__dirname, '../Web');
 const host = '127.0.0.1:4173';
@@ -45,6 +46,10 @@ fs.watch(web, () => {
     try {
       const current=appVersion();
       if (current===lastVersion) return;
+      // The service loads its own copy of the Web scripts into a VM.
+      // Replace it before publishing the revision to the browser.
+      delete require.cache[serviceFile];
+      personal=require(serviceFile).createService(undefined,{personal:true});
       lastVersion=current;
       revision=Date.now();
     } catch (err) {
@@ -59,10 +64,32 @@ function openPreview() {
   }
 }
 
+// A one-time IAM token is separate from the model key. Never forward it
+// to configurable hosts or expose the other fields of the billing account.
+async function balance(request,response) {
+  const account=request.headers['x-billing-account'];
+  const auth=request.headers.authorization;
+  if (request.headers.origin!=='http://'+host || !/^[a-z0-9]{1,50}$/.test(account||'') ||
+      !/^Bearer [!-~]{20,4096}$/.test(auth||'')) return response.writeHead(403).end();
+  try {
+    const result=await fetch('https://billing.api.cloud.yandex.net/billing/v1/billingAccounts/'+account,{
+      headers:{Authorization:auth},redirect:'error',signal:AbortSignal.timeout(15000)
+    });
+    if (!result.ok) {
+      await result.body?.cancel();
+      return response.writeHead(result.status).end();
+    }
+    const {balance,currency}=await result.json();
+    response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({balance,currency}));
+  } catch {response.writeHead(502).end();}
+}
 const server = http.createServer((request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  if (request.headers.host===host && request.url==='/billing' && request.method==='POST') {
+    return balance(request,response);
+  }
   if (request.headers.host === host && request.url === '/ideas' && request.method === 'POST') {
     personal.emit('request',request,response);
     return;

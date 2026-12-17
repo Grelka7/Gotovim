@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import WebKit
+import UIKit
 
 private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -64,6 +65,37 @@ final class YandexConnection: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         switch args["action"] {
+        case "studio":
+            guard let folder = args["folder"],
+                  folder.range(of: "^[a-z0-9]{20}$", options: .regularExpression) != nil,
+                  let url = URL(string: "https://aistudio.yandex.ru/platform/folders/" + folder) else {
+                replyHandler(false, nil)
+                return
+            }
+            UIApplication.shared.open(url)
+            replyHandler(true, nil)
+        case "balance":
+            guard let account = args["account"], let token = args["token"],
+                  account.range(of: "^[a-z0-9]{1,50}$", options: .regularExpression) != nil,
+                  (20...4096).contains(token.utf8.count),
+                  token.utf8.allSatisfy({ (33...126).contains($0) }),
+                  let url = URL(string: "https://billing.api.cloud.yandex.net/billing/v1/billingAccounts/" + account) else {
+                replyHandler(["status": 400], nil)
+                return
+            }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            Task {
+                do {
+                    let (data, response) = try await network.data(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                    replyHandler(["status": status, "balance": result?["balance"] as? String ?? "",
+                                  "currency": result?["currency"] as? String ?? ""] as [String: Any], nil)
+                } catch {
+                    replyHandler(["status": 0], nil)
+                }
+            }
         case "status":
             replyHandler(read()?.folder ?? "", nil)
         case "save":

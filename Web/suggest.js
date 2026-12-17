@@ -47,13 +47,14 @@ const errorsAI={
 async function personalIdeas(request,signal) {
   signal.throwIfAborted();
   if (!state.aiEnabled) throw Error('disabled');
+  const scope=aiUsage.scope();
   if (nativeYandex) {
     const uri='gpt://'+personalFolder+'/yandexgpt-5.1';
     const ask=(instructions,input,format)=>recipeGenerator.complete(uri,instructions,input,format,signal,async body=>{
       const result=await nativeYandex.postMessage({action:'generate',body});
       if (result.status===0 && Object.hasOwn(errorsAI,result.error)) throw Error(result.error);
       return {status:result.status,data:result.status===200?JSON.parse(result.content):null};
-    });
+    },entry=>aiUsage.record(scope,[entry]));
     return request.check?recipeGenerator.checkConnection(ask,signal):recipeGenerator.generate(request,ask,signal);
   }
   if (!previewKey || location.origin!=='http://127.0.0.1:4173') throw Error('key');
@@ -64,6 +65,7 @@ async function personalIdeas(request,signal) {
   }).catch(()=>{throw Error(signal.aborted?'timeout':'preview');});
   if (response.status===429) throw Error('Слишком много запросов. Попробуйте через минуту.');
   const data=await response.json().catch(()=>{throw Error('preview');});
+  aiUsage.record(scope,data.usage);
   if (!response.ok) throw Error(Object.hasOwn(errorsAI,data.error)?data.error:'provider');
   return data;
 }
@@ -122,18 +124,18 @@ function ideaResults(hits) {
   const {loading,message,rows,buy}=session;
   const dish=tab!=='home';
   let html='<section class="ideas" aria-live="polite"><h2>'+(dish?'Рецепт от Яндекса':'ИИ предлагает из ваших продуктов')+'</h2>';
-  if (dish) html+='<small>По запросу «'+escapeHTML(query)+'» · Возможны покупки</small>';
+  if (dish) html+='<small>По запросу «'+escapeHTML(query)+'»</small>';
   else if (pending?.unknown.length) html+='<small>Не учтено · '+escapeHTML(pending.unknown.join(', '))+'</small>';
   for (const r of rows) {
     const hit=assess(r,state.portions,state);
     const summary='<b>'+escapeHTML(r.title)+'</b><span>'+escapeHTML(r.description)+'</span>'+
-      (r.fictional?'<small>Шуточная фантазия · не для приготовления</small>':'<small>'+r.method+' · '+r.minutes+' мин · '+(hit.macros?formatMacros(hit.macros.map(n=>n/state.portions)):'БЖУ недоступны')+'</small><small class="green">'+status(hit)+'</small>')+
-      '<strong>'+ (r.fictional?'Открыть шуточный ответ':'Открыть рецепт · '+r.steps.length+' '+(r.steps.length<5?'шага':'шагов'))+'</strong>';
+      (r.written?'<small>Порций — '+r.servings+'</small>':'<small>'+r.method+' · '+r.minutes+' мин'+(hit.macros?' · '+formatMacros(hit.macros.map(n=>n/state.portions)):'')+'</small><small class="green">'+status(hit)+'</small>')+
+      '<strong>Открыть рецепт · '+r.steps.length+' '+(r.steps.length<5?'шага':'шагов')+'</strong>';
     html+='<article>'+button('open:'+r.id,summary,'idea-link')+heart(r.id)+
-      '<div class="idea-details"><details data-steps="'+r.id+'" '+(r.expanded?'open':'')+'><summary>'+(r.fictional?'Шуточное описание':'Как приготовить')+'</summary><ol>'+ 
+      '<div class="idea-details"><details data-steps="'+r.id+'" '+(r.expanded?'open':'')+'><summary>Как приготовить</summary><ol>'+
       r.steps.map(step=>'<li>'+escapeHTML(step.text)+'</li>').join('')+'</ol></details></div></article>';
   }
-  if (loading) html+='<p class="progress">Составляем рецепты и проверяем состав…</p>';
+  if (loading) html+='<p class="progress">'+(dish?'Яндекс составляет рецепт…':'Составляем рецепты и проверяем состав…')+'</p>';
   const ready=!dish && !rows.length && !loading && hits.some(h=>!h.missing.length &&
     (!state.allProducts || h.used.length===Object.keys(state.stock).length));
   if (message) html+='<p>'+escapeHTML(ready && session.noIdeas && buy.length?'Яндекс пока не предложил новых вариантов.':message)+'</p>';
@@ -152,6 +154,7 @@ async function fetchIdeas(q,previous,signal) {
   const personal=!!personalFolder && !state.useIdeaServer;
   if (!personal && state.personalYandex && !state.useIdeaServer) throw Error('key');
   const base=personal?'':connectIdeas();
+  const scope=aiUsage.scope();
   async function send(route,body) {
     signal.throwIfAborted();
     const headers=accessCode?{Authorization:'Bearer '+accessCode}:{};
@@ -159,6 +162,7 @@ async function fetchIdeas(q,previous,signal) {
     const response=await fetch(base+route,{method:body?'POST':'GET',signal:signal,
       headers,body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'});
     const data=await response.json();
+    if (route==='/ideas') aiUsage.record(scope,data.usage);
     if (response.status===401) throw Error('Проверьте код доступа к серверу в настройках.');
     if (response.status===429) throw Error('Слишком много запросов. Попробуйте через минуту.');
     if (Object.hasOwn(errorsAI,data.error)) throw Error(data.error);
@@ -235,7 +239,7 @@ async function requestIdeas(more=false) {
 function submitDish(force=false) {
   if (!['catalog','air'].includes(screen) || !query.trim()) return;
   const count=results();
-  if (!state.aiEnabled || !force && (count || sameQuery() && session.rows.length)) {
+  if (!state.aiEnabled || !force && (count && !fantasyTopic(query) || sameQuery() && session.rows.length)) {
     $('#results').scrollIntoView?.({block:'start'});
     return;
   }

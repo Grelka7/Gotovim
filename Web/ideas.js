@@ -12,9 +12,8 @@ function dishRequest(state,filters,text,air=false) {
   const dish=text.trim();
   const parsed=parseInput(dish);
   const q=ideaRequest(state,filters);
-  const max=filters.max||'';
-  return {...q,dish,max,all:false,stock:filters.mine||max!==''?Object.fromEntries(Object.entries(q.stock).filter(([k])=>Object.hasOwn(foods,k))):{},
-    usual:filters.mine||max!==''?q.usual:[],avoid:unique([...q.avoid,...parsed.avoid]),
+  return {...q,dish,max:'',cal:'',all:false,stock:filters.mine?Object.fromEntries(Object.entries(q.stock).filter(([k])=>Object.hasOwn(foods,k))):{},
+    usual:filters.mine?q.usual:[],avoid:unique([...q.avoid,...parsed.avoid]),
     category:q.category||parsed.category,method:air?'Аэрогриль':q.method,
     limit:parsed.limit?Math.min(parsed.limit,q.limit||1440):q.limit};
 }
@@ -82,6 +81,24 @@ const ideaProblems={
   repeat:'Эти варианты уже были показаны.',
   format:'Яндекс не заполнил обязательные поля рецепта.'
 };
+// Match whole words so that голубцы, голубика and петушки из сахара stay ordinary dishes.
+function fantasyTopic(text) {
+  return /(?:^|[^а-я])(?:носорог[а-я]*|слон(?:а|ов|у|ом|ы)?|клюв[а-я]*|собак[а-я]*|голуб(?:ь|я|ей|ем)|динозавр[а-я]*|единорог[а-я]*|дракон[а-я]*|русалк[а-я]*|вампир[а-я]*)(?=$|[^а-я])/.test(normal(text));
+}
+// A recipe can be read even if the local food table cannot represent its quantities.
+function checkedWrittenIdea(d,q,id,reject) {
+  if (!safeLine(d.title,3,85) || !safeLine(d.description,1,500) ||
+      !Array.isArray(d.lines) || !d.lines.length || d.lines.length>40 || !d.lines.every(line=>safeLine(line,1,240)) ||
+      !Array.isArray(d.steps) || d.steps.length<2 || d.steps.length>15 ||
+      !d.steps.every(s=>safeLine(s,4,1000))) return reject('structure');
+  const used=Object.keys(parseInput(d.lines.join(', ')).stock);
+  if (used.some(key=>excluded(key,q.avoid))) return reject('filters');
+  return {id,title:d.title,search:normal(d.title),description:d.description,lines:d.lines,written:true,
+    fictional:d.fictional===true,servings:q.portions,kind:'другое',tags:q.category||'m',method:q.method||'Без нагрева',
+    gear:[],minutes:0,weight:0,items:[],extras:[],image:'ai',generated:true,level:'Просто',base:'',
+    steps:d.steps.map(text=>({text,timer:0}))};
+}
+// Support previously saved stories.
 const fantasyPrefix='Шуточный рецепт · не для приготовления:';
 const fantasyStep=/волшеб|сказоч|воображ|фантаз|представ|заклин|искр|звезд|облак|дракон|появля|телепорт|лунн|магичес/i;
 function checkedFantasyIdea(d,q,id,reject) {
@@ -153,6 +170,7 @@ function matchesDish(q,keys,title) {
   return true;
 }
 function checkedIdea(d,q,id,reject=()=>undefined) {
+  if (q.dish && d.written===true) return checkedWrittenIdea(d,q,id,reject);
   if (q.dish && d.title?.startsWith(fantasyPrefix)) return checkedFantasyIdea(d,q,id,reject);
   const keys=d.ingredients.map(i=>i.key);
   const present=Object.keys(q.stock);

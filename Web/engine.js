@@ -125,6 +125,7 @@ const keywords = {b:'завтрак',l:'обед',d:'ужин',s:'суп',v:'с�
 const porridgeTerms=[/^каш(?:а|и|у|ей|е|ам|ами|ах)?$/,'каша'];
 const dishTerms=[
   porridgeTerms,
+  [/^лимонад(?:а|у|ом|ы|ов|ами|е)?$/,'лимонад'],
   [/^блин(?:ы|а|ов|ами|у|чик(?:и|а|ов|ами)?)?$/,'блин'],
   [/^пирож(?:ок|ки|ка|ков|ками)$/,'пирож'],
   [/^(?:шаурм|шаверм)[ауыой]+$/,'шаурм'],
@@ -279,7 +280,7 @@ function allowed(recipe,options) {
 }
 
 function assess(recipe,portions,options) {
-  if (recipe.fictional) return {recipe,portions,items:[],missing:[],check:[],used:[],score:0,group:0,macros:null,fictional:true};
+  if (recipe.written || recipe.fictional) return {recipe,portions,items:[],missing:[],check:[],used:[],score:0,group:0,macros:null,fictional:recipe.fictional};
   const items=requirements(recipe,portions,options);
   const {missing,check}=shopping(items,options);
   const keys=Object.keys(options.stock);

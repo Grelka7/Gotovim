@@ -23,7 +23,7 @@ function connectionError(err) {
   return 'network';
 }
 function provider(generator,personal) {
-  return async (instructions,input,format,signal)=>{
+  return async (instructions,input,format,signal,onUsage)=>{
     const key=personal?.key || process.env.YANDEX_API_KEY?.trim();
     if (!key) throw Error('key');
     const project=personal?.folder || folder;
@@ -43,7 +43,7 @@ function provider(generator,personal) {
       }
       return {status:response.status,data:await response.json().catch(()=>{throw Error('incomplete');})};
     }
-    if (!picture) return generator.complete(uri,instructions,input,format,signal,send);
+    if (!picture) return generator.complete(uri,instructions,input,format,signal,send,onUsage);
     const {status,data}=await send(JSON.stringify({model:'art://'+project+'/aliceai-image-art-3.0',prompt:picture,size:'1024x1024'}));
     if(status!==200) generator.readResponse(status,null,null);
     const image=data?.data?.[0]?.b64_json;

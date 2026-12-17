@@ -10,7 +10,7 @@ const scripts = [...read('index.html').matchAll(/script defer src="([^"]+)"/g)].
 const context = vm.createContext({});
 for (const file of scripts) {
   const script = new vm.Script(read(file), {filename:file});
-  if (!['app.js','voice.js'].includes(file)) script.runInContext(context);
+  if (!['app.js','voice.js','navigation.js'].includes(file)) script.runInContext(context);
 }
 const {recipes,foods,defaults,equipment,byId,allowed,selectRecipes,assess,planDay,parseInput,shopping,totals,categories,methods,unit} =
   vm.runInContext('({recipes,foods,defaults,equipment,byId,allowed,selectRecipes,assess,planDay,parseInput,shopping,totals,categories,methods,unit})',context);
@@ -176,7 +176,10 @@ function openOffline(webkit) {
   const document={
     documentElement:{dataset:{},classList:{toggle(){}}},
     listeners:{},
-    addEventListener(type,handler){this.listeners[type]=handler;},
+    addEventListener(type,handler){
+      const previous=this.listeners[type];
+      this.listeners[type]=previous ? event=>{previous(event);handler(event);} : handler;
+    },
     querySelector(selector) {
       if (!views.has(selector)) views.set(selector,{});
       return views.get(selector);
@@ -195,9 +198,15 @@ const first=openOffline();
 assert.match(first.document.querySelector('#tabs').innerHTML,/data-action="settings"[^>]*>.*Настройки/);
 vm.runInContext("go('settings')",first);
 assert.match(first.document.querySelector('#tabs').innerHTML,/class="selected" data-action="settings"/);
-assert.match(first.document.querySelector('#app').innerHTML,/Яндекс AI Studio/);
-assert.match(first.document.querySelector('#app').innerHTML,/value="kefir"/);
-assert.match(first.document.querySelector('#app').innerHTML,/data-food-search/);
+const settingsHTML=first.document.querySelector('#app').innerHTML;
+assert.match(settingsHTML,/Яндекс AI Studio/);
+assert.match(settingsHTML,/id="aiEnabled"/);
+assert.match(settingsHTML,/data-action="usage"/);
+assert.match(settingsHTML,/data-field="theme"/);
+assert.doesNotMatch(settingsHTML,/Доступная техника|Обычно есть дома|Исключённые продукты|Увеличенный текст|О данных|data-food-search/);
+const filterFoods=vm.runInContext("foodPicker('add-avoid')",first);
+assert.match(filterFoods,/value="kefir"/);
+assert.match(filterFoods,/data-food-search/);
 assert.equal(vm.runInContext("matchingFoods('сгущёнка',Object.keys(foods))[0]",first),'condensed');
 assert.equal(vm.runInContext("matchingFoods('авок',Object.keys(foods))[0]",first),'avocado');
 vm.runInContext("back()",first);
@@ -211,6 +220,12 @@ vm.runInContext("applyProducts()",first);
 assert.match(mainPage(),/data-action="menu"/);
 assert.match(mainPage(),/data-action="surprise"/);
 assert.match(first.document.querySelector('#results').innerHTML,/open:air-bbq-wings/);
+vm.runInContext("shuffle();go('menu')",first);
+assert.doesNotMatch(mainPage(),/Весь каталог|Мои продукты|data-action="mode:/);
+assert.match(mainPage(),/Время на блюдо/);
+assert.match(mainPage(),/data-action="pin:0"/);
+assert.match(mainPage(),/data-action="swap:1"/);
+vm.runInContext("back()",first);
 for (const tab of ['air','favorites']) {
   vm.runInContext("switchTab('"+tab+"')",first);
   assert.doesNotMatch(mainPage(),/data-action="surprise"/);

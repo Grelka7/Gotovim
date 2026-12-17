@@ -22,7 +22,9 @@ function createService(service=ask,{personal=false}={}) {
   const digest=s=>crypto.createHash('sha256').update(s).digest();
   return http.createServer(async(req,res)=>{
     const origin=req.headers.origin;
-    const send=(code,data)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data));
+    const usage=[];
+    const send=(code,data)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'})
+      .end(JSON.stringify(usage.length?{...data,usage}:data));
     if (!token && !/^127\.0\.0\.1:\d+$/.test(req.headers.host)) return send(403,{});
     if (origin && origin!=='http://127.0.0.1:4173' && !(token && origin==='null')) return send(403,{});
     if (origin) res.setHeader('Access-Control-Allow-Origin',origin);
@@ -62,7 +64,8 @@ function createService(service=ask,{personal=false}={}) {
     try {
       const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(body.check?30000:145000)]);
       if(body.picture) return send(200,await requestProvider('',body,null,signal));
-      send(200,body.check ? await generator.checkConnection(requestProvider,signal) : await generate(body,requestProvider,signal));
+      const tracked=(...args)=>requestProvider(...args,entry=>usage.push(entry));
+      send(200,body.check ? await generator.checkConnection(tracked,signal) : await generate(body,tracked,signal));
     } catch(e) {
       const known=['format','validation','review','key','auth','access','quota','model','billing','incomplete','blocked','network','dns','tls','timeout','upstream','size','draftRejected','reviewRejected','checkRejected'];
       send(502,{error:known.includes(e.message)?e.message:e.name==='TimeoutError'?'timeout':'provider'});

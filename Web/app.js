@@ -32,7 +32,7 @@ const blankFilters = () => ({category:'',method:'',level:'',max:'',cal:'',mine:f
 const newDay = () => meals.map(()=>({id:'',pin:false,n:1}));
 let state = {
   stock:{}, usual:[...defaults], avoid:[], gear:[...equipment], saved:[], purchases:[],
-  theme:'auto', large:false, portions:2, limit:0, recent:[], day:newDay(), mine:false,
+  theme:'auto', large:false, portions:2, limit:0, recent:[], day:newDay(),
   done:{}, timers:{}, created:{}, aiEnabled:true, allProducts:false, surprises:[], pantryVersion:3
 };
 let storageFailed=false;
@@ -63,33 +63,21 @@ function save() {
   if (storageFailed) notify('Хранилище недоступно. Изменения действуют до перезапуска.');
 }
 function go(next) {
-  historyStack.push([screen,scrollY]);
+  edgeBack.stop();
+  historyStack.push(edgeBack.capture());
   screen=next;
   render(true);
 }
-function back() {
+function back(prepared=false) {
+  edgeBack.stop();
+  const entry=historyStack.pop();
+  if (!entry) return;
   if (screen==='surprise') cancelSurprise();
-  const [previous,offset]=historyStack.pop() || [tab,0];
-  screen=previous;
-  render();
-  window.scrollTo(0,offset);
+  if (!prepared && entry.content) edgeBack.refresh(entry);
+  edgeBack.restore(entry);
 }
-let swipeStart=null;
-document.addEventListener('touchstart',event=>{
-  if(event.touches.length!==1) {swipeStart=null;return;}
-  const t=event.touches[0];
-  swipeStart={x:t.clientX,y:t.clientY,time:Date.now(),target:event.target};
-},{passive:true});
-document.addEventListener('touchend',event=>{
-  if(!swipeStart || event.changedTouches.length!==1 || dialog.open || screen==='home') {swipeStart=null;return;}
-  const start=swipeStart,end=event.changedTouches[0];swipeStart=null;
-  const dx=end.clientX-start.x,dy=end.clientY-start.y;
-  if(dx<85 || dx>window.innerWidth*.65 || Math.abs(dy)>Math.max(65,dx*.7) || Date.now()-start.time>800) return;
-  if(start.x<24 && start.target.closest?.('input,textarea,select,button,a,[data-no-swipe]')) return;
-  if(start.target.closest?.('.strip,.chips,.search,.pantry-input,[data-no-swipe]')) return;
-  back();
-},{passive:true});
 function switchTab(next) {
+  edgeBack.stop();
   cancelSurprise();
   if (next!==tab && session?.loading) {
     session.controller.abort();
@@ -174,6 +162,7 @@ function status(hit) {
 }
 function tile(hit,grouped) {
   const {recipe:r,macros,portions}=hit;
+  if (r.written) return '<article>'+button('open:'+r.id,photo(r.image,true)+'<b>'+escapeHTML(r.title)+'</b><small>Рецепт ИИ · Порций — '+r.servings+'</small>','tile')+heart(r.id)+'</article>';
   const line=grouped && hit.used.length ? 'В составе: '+hit.used.map(nameOf).join(', ')+' · ' : '';
   return `<article>${button('open:'+r.id,`${photo(r.image,true)}<b>${r.title}</b>
     <span class="meta">${icon('clock')}${r.minutes} мин${macros?' · '+Math.round(macros[0]/portions)+' ккал':''}</span>
@@ -293,14 +282,9 @@ function settings() {
   return header('Настройки')+
     `<label class="toggle ai-toggle">ИИ-подбор продуктов<input id="aiEnabled" type="checkbox" role="switch" aria-describedby="aiMode" ${state.aiEnabled?'checked':''}></label>
     <small id="aiMode" aria-live="polite">${ideaModeText()}</small>
+    ${button('usage','Расход ИИ и баланс '+icon('right'),'pale usage-open')}
     <div id="aiSettings" ${state.aiEnabled?'':'hidden'}>${ideaSettings()}</div>`+
-    select('Тема','theme',{auto:'Как в системе',light:'Светлая',dark:'Тёмная'},state.theme)+
-    `<label class="toggle"><input id="large" type="checkbox" ${state.large?'checked':''}>Увеличенный текст</label>
-    <h3>Доступная техника</h3>${checkList('gear',equipment)}
-    ${picker('usual','Обычно есть дома')}<p>Эти продукты считаются доступными. Если ввести точное количество, учтём именно его. Нажмите на метку, чтобы убрать продукт.</p>
-    ${picker('avoid','Исключённые продукты')}<p>Ограничения действуют и на меню. Состав готовых продуктов проверяйте на упаковке.</p>
-    <h3>О данных</h3><p>Отдельных рецептов — ${originalCount}, вариантов по кулинарным формулам — ${recipes.length-originalCount}. Изображения блюд созданы ИИ. Состав и количество продуктов сверяйте по рецепту. Пищевая ценность рассчитана по USDA FoodData Central, SR Legacy, CC0. Для творога использован аналог cottage cheese, для твёрдого сыра — чеддер.</p>
-    <p>Температуры в центре продукта указаны по FoodSafety.gov. Проверяйте пищевым термометром.</p>`;
+    select('Тема','theme',{auto:'Как в системе',light:'Светлая',dark:'Тёмная'},state.theme);
 }
 
 function shoppingBlock(items,origin) {
@@ -360,6 +344,14 @@ setInterval(()=>{
 
 function recipePage() {
   const r=byId[current];
+  if (r.written) {
+    const list=r.lines.map(line=>'<p>'+escapeHTML(line)+'</p>').join('');
+    return header('Рецепт')+'<small>Рецепт ИИ · Порций — '+r.servings+'</small>'+
+      '<h2 class="title">'+escapeHTML(r.title)+'</h2><p>'+escapeHTML(r.description)+'</p>'+
+      (list?'<h2>Ингредиенты</h2>'+list:'')+
+      button('cook','Начать готовить '+icon('right'),'solid')+
+      '<h2>Приготовление</h2>'+r.steps.map(stepBlock).join('');
+  }
   const items=currentItems();
   const values=totals(items);
   const weight=r.weight*count/2;
@@ -402,7 +394,7 @@ function recipePage() {
 function cooking() {
   const r=byId[current];
   return header('Готовим')+`<h2>${r.title}</h2>
-    <details><summary>Ингредиенты · ${count} порц.</summary>${currentItems().map(i=>'<p>'+nameOf(i.key)+' · '+amountText(i.key,i.amount)+(i.optional?' · по желанию':'')+'</p>').join('')}</details>
+    <details><summary>Ингредиенты · ${r.servings||count} порц.</summary>${r.written?r.lines.map(line=>'<p>'+escapeHTML(line)+'</p>').join(''):currentItems().map(i=>'<p>'+nameOf(i.key)+' · '+amountText(i.key,i.amount)+(i.optional?' · по желанию':'')+'</p>').join('')}</details>
     <div class="cooking">${stepBlock(r.steps[step],step)}</div>
     <div class="spread">${step?button('prev','Назад','pale'):''}
     ${button(step===r.steps.length-1?'finish':'next',step===r.steps.length-1?'Завершить':'Дальше','solid')}</div>
@@ -414,7 +406,8 @@ function dayItems() {
 }
 function shuffle(index=-1) {
   const previous=state.day;
-  const next=planDay(state,previous,state.mine,index);
+  const mine=filters.mine && Object.keys(state.stock).length>0;
+  const next=planDay(state,previous,mine,index);
   if (index!==-1 && previous[index].id===next[index].id) notify('Других блюд для этих условий нет');
   state.day=next;
   state.recent=unique([...next.map(slot=>slot.id).filter(Boolean),...state.recent]).slice(0,12);
@@ -423,9 +416,8 @@ function shuffle(index=-1) {
 function menu() {
   const items=dayItems();
   const total=totals(items);
-  return header('Меню на день')+`<div class="switch">${button('mode:0','Весь каталог',!state.mine?'on':'')}${button('mode:1','Мои продукты',state.mine?'on':'')}</div>
+  return header('Меню на день')+`
     ${select('Время на блюдо','limit',{'0':'Любое','10':'До 10 мин','15':'До 15 мин','20':'До 20 мин','30':'До 30 мин','45':'До 45 мин','60':'До 60 мин'},state.limit)}
-    ${state.mine?'<p>Подбор по основным продуктам. Недостающее соберём в общий список.</p>':''}
     ${state.day.map(({id,n,pin},i)=>{
       const r=byId[id];
       return `<section class="meal"><div class="spread"><h2>${['Завтрак','Обед','Ужин'][i]}</h2>${counter('meal:'+i,n)}</div>
@@ -445,15 +437,19 @@ function cart() {
     button('addItem','+ Добавить продукт','pale');
 }
 
-function render(top=false) {
-  cancelDictation();
+function renderChrome() {
+  document.body?.classList.toggle('back-enabled',!!historyStack.length && !tabs[screen] && screen!=='settings');
   document.documentElement.dataset.theme=state.theme;
   document.documentElement.classList.toggle('large',state.large);
   $('#tabs').hidden=screen==='cook';
-  const activeTab=screen==='settings'?'settings':tab;
+  const activeTab=['settings','usage'].includes(screen)?'settings':tab;
   $('#tabs').innerHTML=Object.entries(tabs).map(([id,title])=>button('tab:'+id,icon(id)+title,activeTab===id?'selected':'')).join('')+
     button('settings',icon('gear')+'Настройки',activeTab==='settings'?'selected':'');
-  const views={recipe:recipePage,menu,settings,cart,cook:cooking,surprise:surprisePage};
+}
+function render(top=false) {
+  cancelDictation();
+  renderChrome();
+  const views={recipe:recipePage,menu,settings,usage:aiUsage.page,cart,cook:cooking,surprise:surprisePage};
   app.innerHTML=tabs[screen]?browse():views[screen]();
   if (tabs[screen]) results();
   updateTimers();
@@ -485,6 +481,7 @@ function addStock(id,amount) {
   pageSize=12;
 }
 function isDishSearch(text,parsed) {
+  if (fantasyTopic(text)) return true;
   const phrase=normal(text);
   if (/(^| )(есть|имеется|у меня)( |$)/.test(phrase) || dictionary.has(phrase.replaceAll('-',' '))) return false;
   const desire=/(хочу|хочется|покушать|поесть|подбери|рецепт|быстр|лимонад|что приготовить из|шашлы|каш|выпеч|булочк|пирог|кекс|крыл\S* (bbq|ббк|барбекю))/.test(phrase);
@@ -547,16 +544,19 @@ document.addEventListener('change',event=>{
   const el=event.target;
   const {field,done,bought}=el.dataset;
   if (el.id==='aiEnabled') return setIdeaMode(el.checked);
-  if (el.id==='large') state.large=el.checked;
-  else if (el.id==='mine') filters.mine=el.checked;
+  if (el.id==='mine') filters.mine=el.checked;
   else if (done) {state.done[done]=el.checked;save();return;}
   else if (bought!==undefined) state.purchases[bought].done=el.checked;
   else if (field==='food') {
     $('#measure').textContent=el.value?unit(el.value):'';
     $('#qty').value='';
     return;
-  } else if (field==='theme') state.theme=el.value;
-  else if (field==='scope') {state.allProducts=el.checked;save();return;}
+  } else if (field==='theme') {
+    state.theme=el.value;
+    document.documentElement.dataset.theme=state.theme;
+    save();
+    return;
+  } else if (field==='scope') {state.allProducts=el.checked;save();return;}
   else if (field==='limit') {
     state.limit=Number(el.value);
     if (screen==='menu') shuffle();
@@ -597,12 +597,19 @@ document.addEventListener('click',event=>{
       return;
     case 'yaSave': return changePersonal();
     case 'yaCheck': return checkYandex(target);
+    case 'usage': return go('usage');
+    case 'usageBudget': return aiUsage.edit();
+    case 'usageSave': return aiUsage.saveBudget();
+    case 'usageSync': return aiUsage.sync(target);
+    case 'usagePeriod': return aiUsage.setPeriod(id);
+    case 'usageDay': return aiUsage.detail(id);
+    case 'usageStudio': return aiUsage.studio();
     case 'yaDelete': return changePersonal(true);
     case 'voice': return dictate(target);
     case 'tab': return switchTab(id);
     case 'back': return back();
     case 'open': return openRecipe(id);
-    case 'settings': return screen==='settings'?window.scrollTo(0,0):go('settings');
+    case 'settings': return screen==='settings'?window.scrollTo(0,0):screen==='usage'?back():go('settings');
     case 'cart': return go('cart');
     case 'filters': return filterPanel();
     case 'close': return dialog.close();
@@ -683,7 +690,6 @@ document.addEventListener('click',event=>{
         ${button(row?'setQty:'+id:'setQty','Сохранить','solid')}${button('close','Отмена','link')}`);
     }
     case 'menu': shuffle();return go('menu');
-    case 'mode': state.mine=id==='1';shuffle();break;
     case 'pin': state.day[id].pin=!state.day[id].pin;break;
     case 'mealOpen': return openRecipe(state.day[id].id,+id);
     case 'meal': state.day[id].n=adjust(state.day[id].n,extra);break;
